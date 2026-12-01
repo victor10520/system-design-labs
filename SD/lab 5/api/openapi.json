@@ -1,0 +1,1648 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Personal Investment Dashboard API",
+    "description": "HTTP API for market overview, trending stocks, stock detail & daily EOD price history, and private user watchlist management.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.pid-dashboard.example.com",
+      "description": "Production API gateway (TLS terminated at L7 Load Balancer)"
+    }
+  ],
+  "paths": {
+    "/v1/stocks": {
+      "get": {
+        "tags": [
+          "Market Data"
+        ],
+        "summary": "List, filter, search, and browse trending stocks",
+        "description": "STUB: Query read replicas for filtered/sorted stock catalog and latest quotes.",
+        "operationId": "list_stocks_v1_stocks_get",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive search prefix/substring on stock symbol or company name.",
+              "examples": [
+                "NVIDIA"
+              ],
+              "title": "Q"
+            },
+            "description": "Case-insensitive search prefix/substring on stock symbol or company name."
+          },
+          {
+            "name": "sector",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by GICS sector name.",
+              "examples": [
+                "Technology"
+              ],
+              "title": "Sector"
+            },
+            "description": "Filter by GICS sector name."
+          },
+          {
+            "name": "exchange",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 16
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by exchange code (e.g., NASDAQ, NYSE).",
+              "examples": [
+                "NASDAQ"
+              ],
+              "title": "Exchange"
+            },
+            "description": "Filter by exchange code (e.g., NASDAQ, NYSE)."
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Filter by active catalog status.",
+              "default": true,
+              "title": "Active"
+            },
+            "description": "Filter by active catalog status."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StockSort",
+              "description": "Sort order: trending (by |changePercent| * volume_rank), symbol, or changePercent.",
+              "default": "trending"
+            },
+            "description": "Sort order: trending (by |changePercent| * volume_rank), symbol, or changePercent."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Maximum number of items to return per page (1..100).",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Maximum number of items to return per page (1..100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque pagination cursor from a previous response.",
+              "title": "Cursor"
+            },
+            "description": "Opaque pagination cursor from a previous response."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A bounded page of stocks matching the query (or an empty list).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockListResponse"
+                },
+                "examples": {
+                  "filteredTrendingPage": {
+                    "summary": "Filtered page (Technology, sorted by trending)",
+                    "value": {
+                      "items": [
+                        {
+                          "symbol": "NVDA",
+                          "name": "NVIDIA Corporation",
+                          "exchange": "NASDAQ",
+                          "sector": "Technology",
+                          "currency": "USD",
+                          "active": true,
+                          "quote": {
+                            "price": "138.25",
+                            "previousClose": "134.80",
+                            "change": "3.45",
+                            "changePercent": "2.56",
+                            "volume": 48210500,
+                            "providerTime": "2026-11-18T14:25:00Z",
+                            "freshness": "current"
+                          }
+                        }
+                      ],
+                      "nextCursor": "eyJzb3J0IjoidHJlbmRpbmciLCJvZmZzZXQiOjF9",
+                      "totalMatched": 42
+                    }
+                  },
+                  "emptyResult": {
+                    "summary": "Empty result (no stocks match query)",
+                    "value": {
+                      "items": [],
+                      "totalMatched": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input parameters or request body.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid query parameters.",
+                    "details": [
+                      {
+                        "field": "limit",
+                        "issue": "Input should be less than or equal to 100"
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer authentication token.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Authentication credentials are missing or invalid.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. Check the Retry-After response header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Retry after 12 seconds.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stocks/{symbol}": {
+      "get": {
+        "tags": [
+          "Market Data"
+        ],
+        "summary": "Get stock details and latest accepted price",
+        "description": "STUB: Read stock reference metadata and latest accepted quote from Redis L2 / Read Replicas.",
+        "operationId": "get_stock_detail_v1_stocks__symbol__get",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10,
+              "pattern": "^[A-Za-z]{1,5}(\\.[A-Za-z]{1,2})?$",
+              "description": "Ticker symbol (case-insensitive, normalized to uppercase).",
+              "examples": [
+                "NVDA"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Ticker symbol (case-insensitive, normalized to uppercase)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input parameters or request body.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid query parameters.",
+                    "details": [
+                      {
+                        "field": "limit",
+                        "issue": "Input should be less than or equal to 100"
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer authentication token.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Authentication credentials are missing or invalid.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. Check the Retry-After response header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Retry after 12 seconds.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock symbol does not exist in the catalog.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "STOCK_NOT_FOUND",
+                    "message": "Stock 'UNKNOWN' was not found.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stocks/{symbol}/prices/daily": {
+      "get": {
+        "tags": [
+          "Market Data"
+        ],
+        "summary": "Get daily EOD price history for a stock",
+        "description": "STUB: Read EOD OHLCV bars from Redis L2 (SWR) or Read Replicas.",
+        "operationId": "get_stock_daily_history_v1_stocks__symbol__prices_daily_get",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10,
+              "pattern": "^[A-Za-z]{1,5}(\\.[A-Za-z]{1,2})?$",
+              "description": "Ticker symbol.",
+              "examples": [
+                "NVDA"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Ticker symbol."
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/HistoryRange",
+              "description": "Predefined lookback window up to 5 years.",
+              "default": "1y"
+            },
+            "description": "Predefined lookback window up to 5 years."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1260,
+              "minimum": 1,
+              "description": "Maximum number of daily bars per page (default 252 = ~1 trading year, max 1260 = 5y).",
+              "default": 252,
+              "title": "Limit"
+            },
+            "description": "Maximum number of daily bars per page (default 252 = ~1 trading year, max 1260 = 5y)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque pagination cursor for older bars.",
+              "title": "Cursor"
+            },
+            "description": "Opaque pagination cursor for older bars."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyPriceHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input parameters or request body.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid query parameters.",
+                    "details": [
+                      {
+                        "field": "limit",
+                        "issue": "Input should be less than or equal to 100"
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer authentication token.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Authentication credentials are missing or invalid.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. Check the Retry-After response header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Retry after 12 seconds.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock symbol does not exist in the catalog.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "STOCK_NOT_FOUND",
+                    "message": "Stock 'UNKNOWN' was not found.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watchlist": {
+      "get": {
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Read the authenticated user's private watchlist",
+        "description": "STUB: Read private watchlist owned by `_user_id` (Read-Your-Own-Writes via Write Leader).",
+        "operationId": "get_watchlist_v1_watchlist_get",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Maximum number of watchlist items per page (1..100).",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Maximum number of watchlist items per page (1..100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque pagination cursor.",
+              "title": "Cursor"
+            },
+            "description": "Opaque pagination cursor."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private watchlist owned by the authenticated user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistResponse"
+                },
+                "examples": {
+                  "populatedWatchlist": {
+                    "summary": "Watchlist with one tracked stock",
+                    "value": {
+                      "watchlistId": "wl_01J9X7K9R2T4V",
+                      "itemCount": 1,
+                      "items": [
+                        {
+                          "symbol": "NVDA",
+                          "name": "NVIDIA Corporation",
+                          "exchange": "NASDAQ",
+                          "active": true,
+                          "addedAt": "2026-11-18T14:30:12Z",
+                          "quote": {
+                            "price": "138.25",
+                            "previousClose": "134.80",
+                            "change": "3.45",
+                            "changePercent": "2.56",
+                            "volume": 48210500,
+                            "providerTime": "2026-11-18T14:25:00Z",
+                            "freshness": "current"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "emptyWatchlist": {
+                    "summary": "Empty watchlist for a new user",
+                    "value": {
+                      "watchlistId": "wl_01J9X7K9R2T4V",
+                      "itemCount": 0,
+                      "items": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input parameters or request body.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid query parameters.",
+                    "details": [
+                      {
+                        "field": "limit",
+                        "issue": "Input should be less than or equal to 100"
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer authentication token.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Authentication credentials are missing or invalid.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. Check the Retry-After response header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Retry after 12 seconds.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watchlist/items": {
+      "post": {
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Add a stock to the authenticated user's private watchlist",
+        "description": "STUB: Insert stock into the private watchlist owned by `_user_id` on Write Leader.",
+        "operationId": "add_watchlist_item_v1_watchlist_items_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWatchlistItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistItemCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input parameters or request body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid query parameters.",
+                    "details": [
+                      {
+                        "field": "limit",
+                        "issue": "Input should be less than or equal to 100"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer authentication token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Authentication credentials are missing or invalid.",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. Check the Retry-After response header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Retry after 12 seconds.",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock symbol does not exist or is inactive.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "STOCK_NOT_FOUND",
+                    "message": "Stock 'UNKNOWN' was not found.",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stock is already present in the user's watchlist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "WATCHLIST_ITEM_EXISTS",
+                    "message": "Stock 'NVDA' is already in your watchlist.",
+                    "details": []
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/watchlist/items/{symbol}": {
+      "delete": {
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Remove a stock from the authenticated user's private watchlist",
+        "description": "STUB: Delete stock from the private watchlist owned by `_user_id` on Write Leader.",
+        "operationId": "remove_watchlist_item_v1_watchlist_items__symbol__delete",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10,
+              "pattern": "^[A-Za-z]{1,5}(\\.[A-Za-z]{1,2})?$",
+              "description": "Ticker symbol to remove from the user's watchlist.",
+              "examples": [
+                "NVDA"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Ticker symbol to remove from the user's watchlist."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid input parameters or request body.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid query parameters.",
+                    "details": [
+                      {
+                        "field": "limit",
+                        "issue": "Input should be less than or equal to 100"
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer authentication token.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Authentication credentials are missing or invalid.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. Check the Retry-After response header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many requests. Retry after 12 seconds.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock is not in the authenticated user's watchlist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "WATCHLIST_ITEM_NOT_FOUND",
+                    "message": "Stock 'NVDA' was not found in your watchlist.",
+                    "details": []
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddWatchlistItemRequest": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 1,
+            "pattern": "^[A-Za-z]{1,5}(\\.[A-Za-z]{1,2})?$",
+            "title": "Symbol",
+            "description": "Ticker symbol of an active stock to add (server normalizes to uppercase).",
+            "examples": [
+              "NVDA"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol"
+        ],
+        "title": "AddWatchlistItemRequest"
+      },
+      "DailyPriceBar": {
+        "properties": {
+          "tradingDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Tradingdate",
+            "description": "Market trading date (YYYY-MM-DD).",
+            "examples": [
+              "2026-11-17"
+            ]
+          },
+          "open": {
+            "type": "string",
+            "title": "Open",
+            "examples": [
+              "135.10"
+            ]
+          },
+          "high": {
+            "type": "string",
+            "title": "High",
+            "examples": [
+              "139.00"
+            ]
+          },
+          "low": {
+            "type": "string",
+            "title": "Low",
+            "examples": [
+              "134.20"
+            ]
+          },
+          "close": {
+            "type": "string",
+            "title": "Close",
+            "examples": [
+              "138.25"
+            ]
+          },
+          "volume": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Volume",
+            "examples": [
+              48210500
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "tradingDate",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "title": "DailyPriceBar"
+      },
+      "DailyPriceHistoryResponse": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "NVDA"
+            ]
+          },
+          "range": {
+            "$ref": "#/components/schemas/HistoryRange",
+            "examples": [
+              "1y"
+            ]
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/HistoryFreshnessStatus",
+            "description": "Derived SWR freshness: current (<= 1h), stale (<= 24h), unavailable (> 24h).",
+            "examples": [
+              "current"
+            ]
+          },
+          "lastSyncedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastsyncedat",
+            "description": "UTC timestamp when history was last synced from the provider.",
+            "examples": [
+              "2026-11-18T14:00:00Z"
+            ]
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPriceBar"
+            },
+            "type": "array",
+            "title": "Bars"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor",
+            "description": "Opaque cursor for older bars if paginated, or null when complete.",
+            "examples": [
+              null
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "range",
+          "freshness",
+          "bars"
+        ],
+        "title": "DailyPriceHistoryResponse"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Machine-readable error code.",
+            "examples": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Summary error message safe to display or log.",
+            "examples": [
+              "Invalid query parameters."
+            ]
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": "array",
+            "title": "Details",
+            "description": "Optional list of field-level validation or conflict details."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field",
+            "description": "Input field or query parameter that failed validation, if applicable.",
+            "examples": [
+              "limit"
+            ]
+          },
+          "issue": {
+            "type": "string",
+            "title": "Issue",
+            "description": "Human-readable explanation of the specific problem.",
+            "examples": [
+              "Input should be less than or equal to 100"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "examples": [
+          {
+            "error": {
+              "code": "VALIDATION_ERROR",
+              "details": [
+                {
+                  "field": "limit",
+                  "issue": "Input should be less than or equal to 100"
+                }
+              ],
+              "message": "Invalid query parameters."
+            }
+          }
+        ]
+      },
+      "FreshnessStatus": {
+        "type": "string",
+        "enum": [
+          "current",
+          "delayed",
+          "unavailable"
+        ],
+        "title": "FreshnessStatus"
+      },
+      "HistoryFreshnessStatus": {
+        "type": "string",
+        "enum": [
+          "current",
+          "stale",
+          "unavailable"
+        ],
+        "title": "HistoryFreshnessStatus"
+      },
+      "HistoryRange": {
+        "type": "string",
+        "enum": [
+          "1m",
+          "3m",
+          "6m",
+          "1y",
+          "5y"
+        ],
+        "title": "HistoryRange"
+      },
+      "QuoteSnapshot": {
+        "properties": {
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Latest accepted trade price in USD. Null when freshness is unavailable.",
+            "examples": [
+              "138.25"
+            ]
+          },
+          "previousClose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousclose",
+            "description": "Previous trading session close price in USD.",
+            "examples": [
+              "134.80"
+            ]
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change",
+            "description": "Derived absolute price change (price - previousClose).",
+            "examples": [
+              "3.45"
+            ]
+          },
+          "changePercent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changepercent",
+            "description": "Derived percentage change ((price - previousClose) / previousClose * 100).",
+            "examples": [
+              "2.56"
+            ]
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume",
+            "description": "Latest accepted cumulative trading volume for the session.",
+            "examples": [
+              48210500
+            ]
+          },
+          "providerTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providertime",
+            "description": "Timestamp reported by the Market Data Provider when the quote was observed (UTC).",
+            "examples": [
+              "2026-11-18T14:25:00Z"
+            ]
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/FreshnessStatus",
+            "description": "Derived Bounded Staleness state: current (<= 16 min), delayed (16-30 min), unavailable (> 30 min or missing).",
+            "examples": [
+              "current"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "freshness"
+        ],
+        "title": "QuoteSnapshot"
+      },
+      "StockDetailResponse": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "NVDA"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "NVIDIA Corporation"
+            ]
+          },
+          "exchange": {
+            "type": "string",
+            "title": "Exchange",
+            "examples": [
+              "NASDAQ"
+            ]
+          },
+          "sector": {
+            "type": "string",
+            "title": "Sector",
+            "examples": [
+              "Technology"
+            ]
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry",
+            "description": "Specific industry sub-classification, if available.",
+            "examples": [
+              "Semiconductors"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "examples": [
+              true
+            ]
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteSnapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "exchange",
+          "sector",
+          "currency",
+          "active",
+          "quote"
+        ],
+        "title": "StockDetailResponse"
+      },
+      "StockListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Bounded page of matching stocks."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor",
+            "description": "Opaque cursor for the next page, or null when no more items exist.",
+            "examples": [
+              "eyJzb3J0IjoidHJlbmRpbmciLCJvZmZzZXQiOjIwfQ=="
+            ]
+          },
+          "totalMatched": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Totalmatched",
+            "description": "Derived count of stocks matching the active filters.",
+            "examples": [
+              142
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "totalMatched"
+        ],
+        "title": "StockListResponse"
+      },
+      "StockSort": {
+        "type": "string",
+        "enum": [
+          "trending",
+          "symbol",
+          "changePercent"
+        ],
+        "title": "StockSort"
+      },
+      "StockSummary": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "description": "Unique uppercase ticker symbol.",
+            "examples": [
+              "NVDA"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Official company name.",
+            "examples": [
+              "NVIDIA Corporation"
+            ]
+          },
+          "exchange": {
+            "type": "string",
+            "title": "Exchange",
+            "description": "Primary listing exchange code.",
+            "examples": [
+              "NASDAQ"
+            ]
+          },
+          "sector": {
+            "type": "string",
+            "title": "Sector",
+            "description": "GICS sector classification.",
+            "examples": [
+              "Technology"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 quote currency code.",
+            "examples": [
+              "USD"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Whether the stock is actively tracked in the catalog.",
+            "examples": [
+              true
+            ]
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteSnapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "exchange",
+          "sector",
+          "currency",
+          "active",
+          "quote"
+        ],
+        "title": "StockSummary"
+      },
+      "WatchlistItemCreatedResponse": {
+        "properties": {
+          "watchlistId": {
+            "type": "string",
+            "title": "Watchlistid",
+            "examples": [
+              "wl_01J9X7K9R2T4V"
+            ]
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "NVDA"
+            ]
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Addedat",
+            "examples": [
+              "2026-11-18T14:30:12Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "watchlistId",
+          "symbol",
+          "addedAt"
+        ],
+        "title": "WatchlistItemCreatedResponse"
+      },
+      "WatchlistItemSummary": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "NVDA"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "NVIDIA Corporation"
+            ]
+          },
+          "exchange": {
+            "type": "string",
+            "title": "Exchange",
+            "examples": [
+              "NASDAQ"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "examples": [
+              true
+            ]
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Addedat",
+            "description": "Server-recorded UTC timestamp when the stock was added to the watchlist.",
+            "examples": [
+              "2026-11-18T14:30:12Z"
+            ]
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteSnapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "exchange",
+          "active",
+          "addedAt",
+          "quote"
+        ],
+        "title": "WatchlistItemSummary"
+      },
+      "WatchlistResponse": {
+        "properties": {
+          "watchlistId": {
+            "type": "string",
+            "title": "Watchlistid",
+            "description": "Unique identifier of the user's private watchlist.",
+            "examples": [
+              "wl_01J9X7K9R2T4V"
+            ]
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Itemcount",
+            "description": "Derived total number of stocks currently in the watchlist.",
+            "examples": [
+              1
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchlistItemSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor",
+            "description": "Opaque cursor for the next page, or null when at the end.",
+            "examples": [
+              null
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "watchlistId",
+          "itemCount",
+          "items"
+        ],
+        "title": "WatchlistResponse"
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "description": "JWT access token issued by the external Identity Provider.",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
